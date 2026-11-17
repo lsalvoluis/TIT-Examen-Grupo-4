@@ -21,15 +21,12 @@
 
 let usarSimulada = false;   // true: valores inventados, sin internet
 
-let direccion =
-  "https://api.open-meteo.com/v1/forecast" +
-  "?latitude=-33.45&longitude=-70.66" +
-  "&current=temperature_2m";
-let minutosEntrePedidos = 15;      // ¿cada cuánto cambia el dato de verdad?
+let direccion = "APISteamStore.json";
+let minutosEntrePedidos = 0;      // ¿cada cuánto cambia el dato de verdad?
 let segundosViejo = 30 * 60;      // después de esto, el dato se considera viejo
 
 let minimo = 0;      // calibración: el rango que MIDIERON, no el que suponen
-let maximo = 35;
+let maximo = 100;
 let suavidad = 0.1;
 
 // -----------------------------------------
@@ -49,20 +46,20 @@ function leerCrudo() {
     if (fallaSimulada) {
       return null;
     }
-    return 18 + 8 * noise(frameCount * 0.005);
+    return 10 + 60 * noise(frameCount * 0.005);
   }
-  let d = datosDe("clima");
+  let d = datosDe("steam");
   if (d === null) {
     return null;
   }
-  return d.current.temperature_2m; // grados Celsius
+  return d.specials.items[0].discount_percent;
 }
 
 function estadoFuente() {
   if (usarSimulada) {
     return fallaSimulada ? "simulada · sin datos" : "simulada";
   }
-  let s = segundosSinDatos("clima");
+  let s = segundosSinDatos("steam");
   if (s === Infinity) {
     return millis() < 20000 ? "esperando la primera respuesta" : "sin datos: la fuente no responde";
   }
@@ -102,13 +99,13 @@ function dibujarSenal(x, y, ancho) {
   fill(46, 196, 230);
   rect(x, y, ancho * senal, 24);
   fill(20);
-  text(nf(ultimo, 1, 1) + " °C", x + ancho + 12, y + 17);
+  text(nf(ultimo, 1, 1) + " % dcto", x + ancho + 12, y + 17);
 }
 
 function dibujarEstado(x, y) {
   fill(90);
   noStroke();
-  text("clima · " + estadoFuente(), x, y);
+  text("steam · " + estadoFuente(), x, y);
 }
 
 // -----------------------------------------
@@ -119,7 +116,7 @@ function setup() {
   createCanvas(640, 360);
   textSize(15);
   if (!usarSimulada) {
-    cargarFuente("clima", direccion, minutosEntrePedidos);
+    cargarFuente("steam", direccion, minutosEntrePedidos);
   }
 }
 
