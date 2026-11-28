@@ -2,15 +2,17 @@
 // Dashboard de Mejores Descuentos Steam (API + Flujo)
 // =====================================================================
 
-let direccionAPI = "APISteamStore.json";
-let direccionFlujo = "wss://tu-flujo-websocket.com"; // Reemplazar por tu fuente wss:// o https://
-let usarFlujoSimulado = true; // Cambiar a false cuando tengas la URL real del flujo
+//El siguiente código mezcla el uso de una API (CheapShark) y un flujo de datos en tiempo real (WebSocket) para mostrar
+//los mejores descuentos de juegos en Steam, ponderando tanto el porcentaje de descuento como la valoración del juego
+
+let direccionAPI = "https://www.cheapshark.com/api/1.0/deals?storeID=1&onSale=1&pageSize=60";
+let direccionFlujo = "https://www.cheapshark.com/api/1.0/deals?storeID=1&onSale=1&sortBy=Recent&pageSize=60";
 
 let juegosOrdenados = [];
 let imagenes = {}; // Caché para no descargar las imágenes en cada frame
 let totalOfertasFlujo = 0;
 
-// Paleta de colores oficial de Steam
+// Paleta de colores oficial de Steam - Luis
 const COLOR_FONDO = "#1b2838";
 const COLOR_TARJETA = "#16202d";
 const COLOR_TARJETA_HOVER = "#2a475e";
@@ -18,50 +20,65 @@ const COLOR_VERDE_DCTO = "#4c6b22";
 const COLOR_TEXTO_VERDE = "#a4d007";
 const COLOR_AZUL_STEAM = "#66c0f4";
 
+//Precio actual del dólar estadounidense (USD)
+const TASA_USD_A_CLP = 1033.18; // Valor actual del dólar (28-11-2026) en pesos chilenos - Luis
+
 function setup() {
   createCanvas(1024, 680);
   textFont("sans-serif");
   
-  // 1. Cargar API (JSON estático o endpoint)
+  // 1. Cargar API
   cargarFuente("steam", direccionAPI, 15);
   
-  // 2. Conectar flujo en tiempo real (si no es simulado)
-  if (!usarFlujoSimulado) {
-    conectarFlujo("flujo_ofertas", direccionFlujo);
-  }
+ // 2. Monitoreo en vivo de ofertas más recientes (se refresca cada 5 segundos)
+  cargarFuente("flujo_ofertas", direccionFlujo, 5);
 }
 
 // -----------------------------------------
 // PROCESAMIENTO DE DATOS (API Y FLUJO)
 // -----------------------------------------
 
-function leerCrudo() {
+function leerCrudo() {//Procesa los datos de la API y devuelve un arreglo de objetos del juego
   let d = datosDe("steam");
-  if (d === null || !d.specials) return null;
-  
-  // Combinar ofertas de "specials" y "top_sellers" que tengan descuento
+  if (!Array.isArray(d)) return null;
+
   let candidatos = [];
-  let listas = [d.specials.items, d.top_sellers.items];
-  
-  for (let lista of listas) {
-    for (let item of lista) {
-      if (item.discounted && item.discount_percent > 0) {
-        // Evitar duplicados por ID
-        if (!candidatos.some(j => j.id === item.id)) {
-          candidatos.push(item);
-        }
-      }
+
+  for (let item of d) {
+    let descuento = Math.round(Number(item.savings));
+    let precioOferta = Number(item.salePrice);
+    let precioNormal = Number(item.normalPrice);
+
+    if (!item.title || Number.isNaN(descuento) || descuento <= 0) {
+      continue;
     }
+
+    let idJuego = item.steamAppID || item.dealID;
+    if (!idJuego || candidatos.some(j => j.id === idJuego)) {
+      continue;
+    }
+
+    candidatos.push({
+      id: idJuego,
+      name: item.title,
+      discount_percent: descuento,
+      final_price: Number.isNaN(precioOferta) ? null : precioOferta,
+      original_price: Number.isNaN(precioNormal) ? null : precioNormal,
+      header_image: item.thumb || "",
+      rating: Number(item.steamRatingPercent) || null
+    });
   }
+
   return candidatos;
 }
 
-function calcularPuntaje(juego) {
-  let dcto = juego.discount_percent;
-  // Si agregas un campo "rating" (0 a 100) a tu JSON, reemplaza la línea de abajo por:
-  // let valoracion = juego.rating || 50;
-  let valoracion = constrain(map(juego.original_price / 100, 3000, 55000, 40, 98), 40, 98);
-  
+function calcularPuntaje(juego) {//Ponderación: 45% descuento, 55% valoración - Rena
+  let dcto = juego.discount_percent || 0;
+  let precioBase = Number.isFinite(juego.original_price) ? juego.original_price : 20;
+  let valoracion = (juego.rating && juego.rating > 0)
+    ? constrain(juego.rating, 0, 100)
+    : constrain(map(precioBase, 5, 70, 40, 98), 40, 98);
+
   return (dcto * 0.45) + (valoracion * 0.55);
 }
 
@@ -80,13 +97,18 @@ function actualizarSenal() {
     }
   }
   
-  // Actualizar dato del flujo (esquina)
-  if (usarFlujoSimulado) {
-    totalOfertasFlujo = juegosOrdenados.length + floor(noise(frameCount * 0.01) * 5);
+ // Actualizar dato real de ofertas activas (sin simulación)
+  let recientes = datosDe("flujo_ofertas");
+  if (Array.isArray(recientes)) {
+    // Unimos los IDs únicos de ambas consultas para tener el total real monitoreado
+    let idsUnicos = new Set(juegosOrdenados.map(j => j.id));
+    for (let item of recientes) {
+      let id = item.steamAppID || item.dealID;
+      if (id) idsUnicos.add(id);
+    }
+    totalOfertasFlujo = idsUnicos.size;
   } else {
-    let ultimoEvento = datosDe("flujo_ofertas");
-    // Si el flujo manda un número o un objeto con total, lo leemos; si no, contamos eventos recientes
-    totalOfertasFlujo = ultimoEvento ? (ultimoEvento.total || cuantosEventos("flujo_ofertas", 60)) : 0;
+    totalOfertasFlujo = juegosOrdenados.length;
   }
 }
 
@@ -252,10 +274,10 @@ function dibujarTarjetaPequena(juego, x, y, w, h) {
 // UTILIDADES
 // -----------------------------------------
 
-function formatearCLP(valorCentavos) {
-  // Steam entrega los precios en CLP multiplicados por 100
-  let pesos = Math.round(valorCentavos / 100);
-  return "$" + pesos.toLocaleString("es-CL");
+function formatearCLP(valorUSD) {
+  if (!Number.isFinite(valorUSD)) return "N/D";
+  let valorCLP = Math.round(valorUSD * TASA_USD_A_CLP);
+  return "CLP $" + valorCLP.toLocaleString("es-CL");
 }
 
 function recortarTexto(txt, maxCaracteres) {
