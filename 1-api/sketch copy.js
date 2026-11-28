@@ -42,7 +42,35 @@ function leerCrudo() {//Procesa los datos de la API y devuelve un arreglo de obj
   let d = datosDe("steam");
   if (!Array.isArray(d)) return null;
 
+  if (!Array.isArray(d)) return null;
+
   let candidatos = [];
+
+  for (let item of d) {
+    let descuento = Math.round(Number(item.savings));
+    let precioOferta = Number(item.salePrice);
+    let precioNormal = Number(item.normalPrice);
+
+    if (!item.title || Number.isNaN(descuento) || descuento <= 0) {
+      continue;
+    }
+
+    let idJuego = item.steamAppID || item.dealID;
+    if (!idJuego || candidatos.some(j => j.id === idJuego)) {
+      continue;
+    }
+
+    candidatos.push({
+      id: idJuego,
+      name: item.title,
+      discount_percent: descuento,
+      final_price: Number.isNaN(precioOferta) ? null : precioOferta,
+      original_price: Number.isNaN(precioNormal) ? null : precioNormal,
+      header_image: item.thumb || "",
+      rating: Number(item.steamRatingPercent) || null
+    });
+  }
+
 
   for (let item of d) {
     let descuento = Math.round(Number(item.savings));
