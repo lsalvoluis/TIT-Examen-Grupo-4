@@ -2,7 +2,7 @@
 // Dashboard de Mejores Descuentos Steam (API + Flujo)
 // =====================================================================
 
-let direccionAPI = "APISteamStore.json";
+let direccionAPI = "https://www.cheapshark.com/api/1.0/deals?storeID=1&onSale=1&pageSize=20";
 let direccionFlujo = "wss://tu-flujo-websocket.com"; // Reemplazar por tu fuente wss:// o https://
 let usarFlujoSimulado = true; // Cambiar a false cuando tengas la URL real del flujo
 
@@ -35,33 +35,47 @@ function setup() {
 // PROCESAMIENTO DE DATOS (API Y FLUJO)
 // -----------------------------------------
 
-function leerCrudo() {
+function leerCrudo() {// Renam: Procesa los datos de la API y devuelve un arreglo de objetos de juego
   let d = datosDe("steam");
-  if (d === null || !d.specials) return null;
-  
-  // Combinar ofertas de "specials" y "top_sellers" que tengan descuento
+  if (!Array.isArray(d)) return null;
+
   let candidatos = [];
-  let listas = [d.specials.items, d.top_sellers.items];
-  
-  for (let lista of listas) {
-    for (let item of lista) {
-      if (item.discounted && item.discount_percent > 0) {
-        // Evitar duplicados por ID
-        if (!candidatos.some(j => j.id === item.id)) {
-          candidatos.push(item);
-        }
-      }
+
+  for (let item of d) {
+    let descuento = Math.round(Number(item.savings));
+    let precioOferta = Number(item.salePrice);
+    let precioNormal = Number(item.normalPrice);
+
+    if (!item.title || Number.isNaN(descuento) || descuento <= 0) {
+      continue;
     }
+
+    let idJuego = item.steamAppID || item.dealID;
+    if (!idJuego || candidatos.some(j => j.id === idJuego)) {
+      continue;
+    }
+
+    candidatos.push({
+      id: idJuego,
+      name: item.title,
+      discount_percent: descuento,
+      final_price: Number.isNaN(precioOferta) ? null : precioOferta,
+      original_price: Number.isNaN(precioNormal) ? null : precioNormal,
+      header_image: item.thumb || "",
+      rating: Number(item.steamRatingPercent) || null
+    });
   }
+
   return candidatos;
 }
 
-function calcularPuntaje(juego) {
-  let dcto = juego.discount_percent;
-  // Si agregas un campo "rating" (0 a 100) a tu JSON, reemplaza la línea de abajo por:
-  // let valoracion = juego.rating || 50;
-  let valoracion = constrain(map(juego.original_price / 100, 3000, 55000, 40, 98), 40, 98);
-  
+function calcularPuntaje(juego) {// Rena Ponderación: 45% descuento, 55% valoración
+  let dcto = juego.discount_percent || 0;
+  let precioBase = Number.isFinite(juego.original_price) ? juego.original_price : 20;
+  let valoracion = (juego.rating && juego.rating > 0)
+    ? constrain(juego.rating, 0, 100)
+    : constrain(map(precioBase, 5, 70, 40, 98), 40, 98);
+
   return (dcto * 0.45) + (valoracion * 0.55);
 }
 
@@ -252,10 +266,9 @@ function dibujarTarjetaPequena(juego, x, y, w, h) {
 // UTILIDADES
 // -----------------------------------------
 
-function formatearCLP(valorCentavos) {
-  // Steam entrega los precios en CLP multiplicados por 100
-  let pesos = Math.round(valorCentavos / 100);
-  return "$" + pesos.toLocaleString("es-CL");
+function formatearCLP(valorUSD) {// Renam: Cambié a USD para que sea más universal, ya que CheapShark maneja precios en USD
+  if (!Number.isFinite(valorUSD)) return "N/D";
+  return "US$" + valorUSD.toFixed(2);
 }
 
 function recortarTexto(txt, maxCaracteres) {
