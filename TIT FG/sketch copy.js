@@ -293,13 +293,13 @@ function dibujarTarjetaPequena(juego, x, y, w, h) {
   text("-" + juego.discount_percent + "%", x + 123, y + 46);
   
   // Precio final
-  fill(255);
+  fill(255); 
   textStyle(NORMAL);
   text(formatearPrecio(juego.final_price, monedaSeleccionada, datosDe("monedas")), x + 168, y + 46);
 }
 
 // -----------------------------------------
-// UTILIDADES
+// Basicamente aqui vamos a usar  funciones de apoyo(ej:formato clics recorte)para saber si los datos estan al dia 
 // -----------------------------------------
 
 function formatearPrecio(valorUSD, moneda, datosMonedas) { // convierte un valor en USD a la moneda seleccionada 
