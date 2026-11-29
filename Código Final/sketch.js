@@ -2,9 +2,9 @@
 // Dashboard de Mejores Descuentos Steam (API + Flujo)
 // =====================================================================
 
-//El siguiente código mezcla el uso de una API (CheapShark) y un flujo de datos en tiempo real (WebSocket) para mostrar
-//los mejores descuentos de juegos en Steam, ponderando tanto el porcentaje de descuento como la valoración del juego
-//El código está dirigido a German Ahumada, hermano de Maximiliano, que es fan de los videojuegos y de Steam. 
+// El siguiente código mezcla el uso de una API (CheapShark) y un flujo de datos en tiempo real (WebSocket) para mostrar
+// los mejores descuentos de juegos en Steam, ponderando tanto el porcentaje de descuento como la valoración del juego
+// El código está dirigido a German Ahumada, hermano de Maximiliano, que es fan de los videojuegos y de Steam. 
 // La idea es que pueda ver en tiempo real las mejores ofertas de juegos en Steam, con un enfoque en la calidad y el descuento
 // de cada juego.
 
@@ -109,10 +109,9 @@ function actualizarSenal() {
     }
   }
   
- // Actualizar dato real de ofertas activas (sin simulación)
+ // Actualizar dato real de ofertas activas
   let recientes = datosDe("flujo_ofertas");
   if (Array.isArray(recientes)) {
-    // Unimos los IDs únicos de ambas consultas para tener el total real monitoreado
     let idsUnicos = new Set(juegosOrdenados.map(j => j.id));
     for (let item of recientes) {
       let id = item.steamAppID || item.dealID;
@@ -150,7 +149,7 @@ function dibujarEncabezado() {
   textSize(14);
   text(monedaSeleccionada, 592, 48);
   
-  // Badge de Flujo en la esquina superior derecha
+  // Flujo en la esquina superior derecha
   fill("#2a475e");
   rect(width - 260, 15, 230, 40, 4);
   
@@ -264,7 +263,7 @@ function dibujarTarjetaPequena(juego, x, y, w, h) {
 // Basicamente aqui vamos a usar  funciones de apoyo(ej:formato clics recorte)para saber si los datos estan al dia 
 // -----------------------------------------
 
-//Las funciones formatearPrecio, mousePressed y recortarTexto son funciones de apoyo para formatear precios según la moneda
+// Las funciones formatearPrecio, mousePressed y recortarTexto son funciones de apoyo para formatear precios según la moneda
 // seleccionada, cambiar la moneda al hacer clic y recortar textos largos respectivamente - Felipe
 function formatearPrecio(valorUSD, moneda, datosMonedas) { // convierte un valor en USD a la moneda seleccionada 
   if (!Number.isFinite(valorUSD) || !datosMonedas || datosMonedas.result !== "success" || !datosMonedas.rates) {
@@ -290,8 +289,8 @@ function recortarTexto(txt, maxCaracteres) {
   return txt.length > maxCaracteres ? txt.substring(0, maxCaracteres) + "..." : txt;
 }
 
-//La función verificarErrorDatos revisa si la API o el flujo de datos han fallado o tardado demasiado en responder
-//y devuelve un mensaje de error adecuado, este apartado fue creado con IA - Luis
+// La función verificarErrorDatos revisa si la API o el flujo de datos han fallado o tardado demasiado en responder
+// y devuelve un mensaje de error adecuado, este apartado fue creado con IA - Luis
 function verificarErrorDatos() {
   let d = datosDe("steam");
   let tiempoTranscurrido = millis() - tiempoInicioCarga;
@@ -314,13 +313,13 @@ function verificarErrorDatos() {
   return null; // Todo bien o aún dentro del tiempo normal de carga
 }
 
-//Función draw que crea el fondo, actualiza la señal de datos y dibuja las tarjetas de juegos y el encabezado - Luis
+// Función draw que crea el fondo, actualiza la señal de datos y dibuja las tarjetas de juegos y el encabezado - Luis
 function draw() {
   background(COLOR_FONDO);
   actualizarSenal();
   
   dibujarEncabezado();
-  //El siguiente bloque dibuja las tarjetas de los juegos tanto las grandes como las pequeñas, y también muestra mensajes de
+  // El siguiente bloque dibuja las tarjetas de los juegos tanto las grandes como las pequeñas, y también muestra mensajes de
   // error si la API falla o tarda demasiado en responder
   if (juegosOrdenados.length === 0) {
     let mensajeError = verificarErrorDatos();
@@ -369,8 +368,8 @@ function draw() {
   for (let i = 0; i < laterales.length; i++) {
     dibujarTarjetaPequena(laterales[i], 660, 100 + i * 68, 334, 60);
   }
-//El siguiente bloque muestra la fecha de actualización de las tasas de cambio y el estado de la conexión a la API de monedas
-//-Creado por Max
+// El siguiente bloque muestra la fecha de actualización de las tasas de cambio y el estado de la conexión a la API de monedas
+// -Creado por Max
   let datosMonedas = datosDe("monedas"); // datos de tasas de cambio
   let estadoTasas = "Tasas de cambio: sin datos";
   if (datosMonedas && datosMonedas.result === "success" && datosMonedas.time_last_update_utc) {
